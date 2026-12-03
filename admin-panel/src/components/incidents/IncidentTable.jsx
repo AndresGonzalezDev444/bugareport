@@ -101,6 +101,7 @@ export default function IncidentTable({ incidents = [], onSelectIncident }) {
             const q = `Q-${String(i + 1).padStart(2, '0')}`;
             return <option key={q} value={q}>{q}</option>;
           })}
+          <option value="Sin asignar">Sin asignar</option>
         </select>
         {(search || status || category || severity || quadrant || dateFrom || dateTo) && (
           <button className="btn btn-ghost" onClick={clearFilters} style={{ fontSize: '0.75rem', padding: '5px 10px', whiteSpace: 'nowrap' }}>
