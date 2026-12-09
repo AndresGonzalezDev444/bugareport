@@ -1,12 +1,31 @@
 import { useState } from 'react';
-import { IconSettings, IconValidate, IconAlert, IconRefresh } from '../components/ui/Icons.jsx';
-import { isSupabaseConfigured } from '../config/supabase.js';
+import { IconSettings, IconValidate, IconAlert, IconRefresh, IconCheck } from '../components/ui/Icons.jsx';
+import {
+  THEME_PRESETS, FONT_OPTIONS, loadAppearance, saveAppearance, resetAppearance, isDefaultAppearance,
+} from '../utils/themeCustomizer.js';
 
 export default function ConfigPage({ isDemo }) {
   const [supabaseUrl,  setSupabaseUrl]  = useState('');
   const [supabaseKey,  setSupabaseKey]  = useState('');
   const [testStatus,   setTestStatus]   = useState(null); // null | 'testing' | 'ok' | 'error'
   const [testMsg,      setTestMsg]      = useState('');
+  const [appearance,   setAppearance]   = useState(loadAppearance);
+
+  function updateAppearance(patch) {
+    setAppearance(prev => saveAppearance({ ...prev, ...patch }));
+  }
+
+  function applyPreset(p) {
+    setAppearance(prev => saveAppearance({
+      ...prev, preset: p.id, primary: p.primary, secondary: p.secondary, bgMain: p.bgMain,
+    }));
+  }
+
+  function handleResetAppearance() {
+    setAppearance(resetAppearance());
+  }
+
+  const esPredeterminado = isDefaultAppearance(appearance);
 
   async function testConnection() {
     if (!supabaseUrl || !supabaseKey) {
@@ -39,6 +58,151 @@ export default function ConfigPage({ isDemo }) {
       </div>
 
       <div className="page-content">
+        {/* Personalizacion de apariencia (colores y tipografia) */}
+        <div className="card" style={{ padding: 24 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+            <div>
+              <div style={{ fontFamily: 'Montserrat, sans-serif', fontWeight: 700, fontSize: '1rem', color: 'var(--color-navy)' }}>
+                Personalizacion visual del panel
+              </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: 2 }}>
+                Ajusta colores, fuente y tamano de texto a tu preferencia. El tema oficial BugaReport es el predeterminado.
+              </div>
+            </div>
+            <button
+              className="btn btn-outline"
+              onClick={handleResetAppearance}
+              disabled={esPredeterminado}
+              style={{ fontSize: '0.78rem' }}
+            >
+              <IconRefresh size={13} /> Restaurar predeterminado
+            </button>
+          </div>
+
+          {/* Paletas rapidas */}
+          <div style={{ marginBottom: 18 }}>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+              Paletas predefinidas
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {THEME_PRESETS.map(p => {
+                const active =
+                  appearance.primary.toLowerCase() === p.primary.toLowerCase() &&
+                  appearance.secondary.toLowerCase() === p.secondary.toLowerCase();
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => applyPreset(p)}
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px',
+                      borderRadius: 'var(--radius-md)', cursor: 'pointer',
+                      border: active ? `2px solid ${p.primary}` : '1px solid var(--border-medium)',
+                      background: active ? 'var(--color-primary-ghost)' : 'var(--bg-header)',
+                      color: 'var(--color-text-dark)', fontSize: '0.78rem', fontWeight: active ? 700 : 500,
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', gap: 3 }}>
+                      <span style={{ width: 13, height: 13, borderRadius: '50%', background: p.primary, border: '1px solid rgba(0,0,0,0.15)' }} />
+                      <span style={{ width: 13, height: 13, borderRadius: '50%', background: p.secondary, border: '1px solid rgba(0,0,0,0.15)' }} />
+                    </span>
+                    <span>{p.name}</span>
+                    {active && <IconCheck size={12} style={{ color: p.primary }} />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Selectores libres de color + tipografia */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14 }}>
+            <div style={{ padding: 12, borderRadius: 'var(--radius-md)', background: 'var(--bg-header)', border: '1px solid var(--border-soft)' }}>
+              <label style={{ display: 'block', fontSize: '0.6875rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
+                Color primario
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <input
+                  type="color"
+                  value={appearance.primary}
+                  onChange={e => updateAppearance({ preset: 'custom', primary: e.target.value })}
+                  style={{ width: 38, height: 32, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
+                />
+                <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8rem', color: 'var(--color-text-dark)' }}>
+                  {appearance.primary.toUpperCase()}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ padding: 12, borderRadius: 'var(--radius-md)', background: 'var(--bg-header)', border: '1px solid var(--border-soft)' }}>
+              <label style={{ display: 'block', fontSize: '0.6875rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
+                Color secundario / Menu
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <input
+                  type="color"
+                  value={appearance.secondary}
+                  onChange={e => updateAppearance({ preset: 'custom', secondary: e.target.value })}
+                  style={{ width: 38, height: 32, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
+                />
+                <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8rem', color: 'var(--color-text-dark)' }}>
+                  {appearance.secondary.toUpperCase()}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ padding: 12, borderRadius: 'var(--radius-md)', background: 'var(--bg-header)', border: '1px solid var(--border-soft)' }}>
+              <label style={{ display: 'block', fontSize: '0.6875rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
+                Color de fondo
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <input
+                  type="color"
+                  value={appearance.bgMain}
+                  onChange={e => updateAppearance({ preset: 'custom', bgMain: e.target.value })}
+                  style={{ width: 38, height: 32, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
+                />
+                <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8rem', color: 'var(--color-text-dark)' }}>
+                  {appearance.bgMain.toUpperCase()}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ padding: 12, borderRadius: 'var(--radius-md)', background: 'var(--bg-header)', border: '1px solid var(--border-soft)' }}>
+              <label style={{ display: 'block', fontSize: '0.6875rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
+                Tipografia
+              </label>
+              <select
+                className="select-filter"
+                value={appearance.fontFamily}
+                onChange={e => updateAppearance({ fontFamily: e.target.value })}
+                style={{ width: '100%', fontSize: '0.8rem' }}
+              >
+                {FONT_OPTIONS.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
+              </select>
+            </div>
+
+            <div style={{ padding: 12, borderRadius: 'var(--radius-md)', background: 'var(--bg-header)', border: '1px solid var(--border-soft)' }}>
+              <label style={{ display: 'block', fontSize: '0.6875rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
+                Tamano de fuente: {appearance.fontSize}px
+              </label>
+              <input
+                type="range"
+                min={14}
+                max={18}
+                step={1}
+                value={appearance.fontSize}
+                onChange={e => updateAppearance({ fontSize: Number(e.target.value) })}
+                style={{ width: '100%' }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--color-text-muted)' }}>
+                <span>Compacto</span>
+                <span>Normal (16px)</span>
+                <span>Grande</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* Estado de conexión actual */}
         <div className="card" style={{ padding: 24 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
