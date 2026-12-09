@@ -109,6 +109,30 @@ class ServicioNotificaciones {
     );
   }
 
+  /// Avisa de una intervención urbana nueva. Si [prioritaria], coincide con
+  /// el sector de algún reporte del ciudadano.
+  Future<void> notificarIntervencion({
+    required String id,
+    required String titulo,
+    required String sector,
+    bool prioritaria = false,
+  }) async {
+    try {
+      if (!_inicializado) await inicializar();
+      await _plugin.show(
+        ('intervencion_$id').hashCode & 0x7fffffff,
+        prioritaria ? 'Intervención en tu sector ($sector)' : 'Nueva intervención urbana',
+        sector.isEmpty ? titulo : '$titulo · Sector $sector',
+        _detalles,
+      );
+    } catch (e) {
+      ServicioLogger.advertencia(
+        'No se pudo mostrar aviso de intervención: ${e.runtimeType}',
+        componente: 'Notificaciones',
+      );
+    }
+  }
+
   /// Cancela todas las notificaciones pendientes (al desactivar en ajustes).
   Future<void> cancelarTodas() async {
     await _plugin.cancelAll();

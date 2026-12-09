@@ -12,6 +12,10 @@ class RutasApp {
   static const String inicio = '/inicio';
   static const String mapa = '/mapa';
   static const String ajustes = '/ajustes';
-  static const String nuevoReporte = '/nuevo-reporte';
-  static const String misReportes  = '/mis-reportes';
+  static const String nuevoReporte   = '/nuevo-reporte';
+  static const String misReportes    = '/mis-reportes';
+  static const String ayuda          = '/ayuda';
+  static const String comunicados    = '/comunicados';
+  static const String intervenciones = '/intervenciones';
+  static const String solicitudes    = '/solicitudes';
 }

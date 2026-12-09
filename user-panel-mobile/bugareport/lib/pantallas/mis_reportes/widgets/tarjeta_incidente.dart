@@ -1,19 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:bugareport/config/tema_app.dart';
+import 'package:bugareport/modelos/contenido_ciudadano.dart';
 import 'package:bugareport/modelos/incidente.dart';
+import 'acciones_post_resolucion.dart';
 
 /// Tarjeta de incidente individual para la pantalla "Mis Reportes".
 /// Diseño fiel al Figma: thumbnail + título + location + status pill +
-/// barra de progreso de 4 fases + acción "Ver en mapa".
+/// barra de progreso de 4 fases + acción "Ver en mapa" + acciones post-resolución (HU7/HU8).
 class TarjetaIncidente extends StatelessWidget {
   final Incidente incidente;
   final VoidCallback? alVerMapa;
+  final CalificacionIncidente? calificacion;
+  final SolicitudReapertura? reapertura;
+  final ValueChanged<CalificacionIncidente>? alCalificar;
+  final ValueChanged<SolicitudReapertura>? alSolicitarReapertura;
+  final VoidCallback? alRecargarPostResolucion;
 
   const TarjetaIncidente({
     super.key,
     required this.incidente,
     this.alVerMapa,
+    this.calificacion,
+    this.reapertura,
+    this.alCalificar,
+    this.alSolicitarReapertura,
+    this.alRecargarPostResolucion,
   });
 
   @override
@@ -227,6 +239,20 @@ class TarjetaIncidente extends StatelessWidget {
               ),
             ),
           ),
+
+          // ── HU7 y HU8: Calificación y solicitud de reapertura (solo si resuelto) ──
+          if (incidente.estado == 'resuelto' &&
+              alCalificar != null &&
+              alSolicitarReapertura != null)
+            AccionesPostResolucion(
+              idIncidente: incidente.id,
+              tituloIncidente: incidente.titulo,
+              calificacion: calificacion,
+              reapertura: reapertura,
+              alCalificar: alCalificar!,
+              alSolicitarReapertura: alSolicitarReapertura!,
+              alRecargar: alRecargarPostResolucion ?? () {},
+            ),
         ],
       ),
     );

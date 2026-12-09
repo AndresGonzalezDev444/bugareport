@@ -125,6 +125,10 @@ class _EstadoPantallaAjustes extends State<PantallaAjustes> {
                   _construirSeccionNotificaciones(),
                   const SizedBox(height: 20),
 
+                  // ── Sección Atención ciudadana (Sprint 3) ──
+                  _construirSeccionAtencionCiudadana(),
+                  const SizedBox(height: 20),
+
                   // ── Sección Acerca de ──
                   _construirSeccionAcercaDe(),
                   const SizedBox(height: 20),
@@ -391,6 +395,55 @@ class _EstadoPantallaAjustes extends State<PantallaAjustes> {
                   setState(() => _notifAlcaldia = v);
                   await _prefs.setNotificacionesAlcaldia(v);
                 },
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── Sección Atención ciudadana (Sprint 3) ──
+  Widget _construirSeccionAtencionCiudadana() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _etiquetaSeccion('Atención ciudadana', Icons.support_agent_outlined),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          decoration: _decoracionCard(),
+          child: Column(
+            children: [
+              _filaAccionCard(
+                icono: Icons.help_outline,
+                titulo: 'Ayuda y soporte',
+                subtitulo: 'Preguntas frecuentes y guías sin conexión',
+                alTocar: () => Navigator.of(context).pushNamed(RutasApp.ayuda),
+              ),
+              _divisorLeve(),
+              _filaAccionCard(
+                icono: Icons.campaign_outlined,
+                titulo: 'Comunicados oficiales',
+                subtitulo: 'Avisos y novedades de la Alcaldía',
+                alTocar: () =>
+                    Navigator.of(context).pushNamed(RutasApp.comunicados),
+              ),
+              _divisorLeve(),
+              _filaAccionCard(
+                icono: Icons.construction_outlined,
+                titulo: 'Intervenciones urbanas',
+                subtitulo: 'Obras, mantenimiento y cierres viales vigentes',
+                alTocar: () =>
+                    Navigator.of(context).pushNamed(RutasApp.intervenciones),
+              ),
+              _divisorLeve(),
+              _filaAccionCard(
+                icono: Icons.forum_outlined,
+                titulo: 'Peticiones y reclamos',
+                subtitulo: 'Radica PQRS y consulta las respuestas',
+                alTocar: () =>
+                    Navigator.of(context).pushNamed(RutasApp.solicitudes),
               ),
             ],
           ),

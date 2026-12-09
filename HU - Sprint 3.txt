@@ -1,0 +1,157 @@
+HU - Sprint 3
+
+#1 Análisis inteligente de fotografías mediante inteligencia artificial
+
+Como administrador de BugaReport, quiero que el sistema analice automáticamente las fotografías y descripciones de los reportes mediante inteligencia artificial, para identificar el tipo de incidente, estimar su severidad y facilitar el proceso de validación.
+
+Criterios de aceptación:
+
+El sistema debe analizar las fotografías asociadas a los reportes ciudadanos.
+Debe identificar posibles daños como huecos, grietas y deterioro de la infraestructura vial.
+Debe generar una clasificación sugerida y un nivel de confianza del análisis.
+Debe proporcionar una recomendación de severidad para facilitar la priorización del incidente.
+El administrador debe poder aceptar, modificar o rechazar la clasificación sugerida.
+Los resultados de la IA no deben cambiar automáticamente el estado del reporte ni sustituir la validación humana.
+
+
+#2 Asignación automática e inteligente de incidentes
+Como coordinador operativo de BugaReport, quiero que los reportes sean asignados automáticamente a la entidad o responsable correspondiente según su categoría, ubicación y disponibilidad, para reducir los tiempos de gestión y optimizar la distribución del trabajo.
+
+Criterios de aceptación:
+
+El sistema debe identificar la categoría y el cuadrante del incidente.
+Debe consultar las reglas de asignación y los responsables disponibles.
+Debe considerar la carga de trabajo de cada responsable.
+Debe proponer o ejecutar una asignación automática según las reglas configuradas.
+El administrador debe poder modificar la asignación sugerida.
+Cada asignación debe conservar su justificación y quedar registrada.
+
+
+#3 Implementación de un centro de ayuda y guía interactiva
+
+Como ciudadano, quiero disponer de un centro de ayuda dentro de la aplicación móvil, para consultar instrucciones, resolver dudas y aprender a utilizar correctamente las funcionalidades de BugaReport.
+
+Criterios de aceptación:
+
+La aplicación debe incorporar una sección denominada Ayuda y soporte.
+Debe incluir preguntas frecuentes organizadas por categorías.
+Debe proporcionar una guía paso a paso para crear y enviar reportes.
+Debe explicar los estados de los incidentes y su proceso de seguimiento.
+Debe incluir recomendaciones para tomar fotografías y habilitar la ubicación GPS.
+El contenido básico de ayuda debe estar disponible sin conexión a internet.
+
+
+#4 Optimización del rendimiento y consultas de información
+Como administrador de BugaReport, quiero que la plataforma optimice la consulta, procesamiento y visualización de los incidentes, para garantizar un funcionamiento rápido y estable incluso cuando aumente considerablemente la cantidad de reportes.
+
+Criterios de aceptación:
+
+Implementar paginación para consultar los incidentes sin cargar todos los registros simultáneamente.
+Optimizar las consultas de Supabase mediante filtros ejecutados desde la base de datos.
+Implementar índices para los campos de consulta frecuente, según el análisis de rendimiento.
+Optimizar el almacenamiento y visualización de fotografías.
+Reducir las solicitudes innecesarias al servidor.
+Mantener una experiencia fluida en el panel administrativo cuando existan grandes volúmenes de información.
+
+
+#5 Implementación de monitoreo y diagnóstico del sistema
+
+Como administrador técnico de BugaReport, quiero disponer de herramientas de monitoreo que permitan conocer el estado de los servicios y detectar errores en tiempo real, para garantizar la disponibilidad y estabilidad de la plataforma.
+
+Criterios de aceptación:
+
+Registrar errores generados por la aplicación móvil y el panel administrativo.
+Supervisar el estado de conexión con Supabase y los canales Realtime.
+Identificar fallos de sincronización y operaciones que no se completen correctamente.
+Generar alertas cuando se presenten interrupciones o fallos importantes.
+Permitir consultar registros de errores por fecha, componente y tipo de operación.
+Evitar almacenar contraseñas, tokens o información personal sensible en los registros
+
+
+#6 Implementación de copias de seguridad y recuperación de información
+
+Como administrador del sistema, quiero disponer de mecanismos automatizados de respaldo y recuperación de información, para proteger los registros ciudadanos y garantizar la continuidad del servicio ante fallos técnicos o pérdida de datos.
+
+Criterios de aceptación:
+
+Establecer una programación de copias de seguridad de la información.
+Verificar el resultado de los procesos de respaldo.
+Permitir realizar pruebas de restauración en un entorno controlado.
+Comprobar la integridad de los reportes, usuarios y registros asociados después de la recuperación.
+Documentar el procedimiento de restauración y los responsables del proceso.
+Generar alertas cuando falle un proceso de respaldo.
+
+#7 Implementar sistema de evaluación de satisfacción ciudadana
+
+Como ciudadano, quiero calificar la atención recibida después de la resolución de un incidente, para expresar mi satisfacción y contribuir a mejorar la calidad de los servicios prestados.
+
+Criterios de aceptación:
+
+Permitir calificar la atención recibida.
+Incorporar comentarios opcionales.
+Asociar la evaluación al incidente correspondiente.
+Permitir consultar estadísticas de satisfacción.
+Evitar evaluaciones duplicadas para un mismo proceso de atención.
+
+
+#8 Solicitud de reapertura de incidentes
+
+Como ciudadano, quiero solicitar la reapertura de un incidente que fue marcado como resuelto cuando el problema todavía persiste, para garantizar que mi solicitud reciba la atención correspondiente.
+
+Criterios de aceptación:
+
+Permitir solicitar la reapertura de reportes resueltos.
+Solicitar una justificación del ciudadano.
+Permitir adjuntar nuevas evidencias.
+Notificar al administrador sobre la solicitud.
+Registrar la decisión y conservar el historial del incidente.
+
+
+#9 Notificaciones preventivas sobre intervenciones urbanas
+
+Como ciudadano, quiero recibir avisos sobre trabajos de mantenimiento, cierres viales o intervenciones programadas en determinados sectores, para anticipar afectaciones en mis desplazamientos y actividades cotidianas.
+
+Criterios de aceptación:
+
+Registrar intervenciones programadas.
+Establecer sectores, fechas y horarios de afectación.
+Publicar avisos informativos.
+Notificar a ciudadanos interesados en las zonas afectadas.
+Permitir consultar las intervenciones vigentes.
+
+#10 Gestión de comunicados y anuncios oficiales
+
+
+Como administrador, quiero publicar comunicados y anuncios oficiales dentro de BugaReport, para informar a los ciudadanos sobre novedades, mantenimientos, cambios en el servicio y acontecimientos importantes.
+
+Criterios de aceptación:
+
+Crear y editar comunicados.
+Definir títulos, contenidos y fechas de publicación.
+Programar fechas de inicio y finalización.
+Permitir destacar anuncios importantes.
+Visualizar los comunicados publicados en la aplicación móvil.
+
+#11 Detección de anomalías en la actividad del sistema
+
+Como administrador, quiero recibir alertas sobre comportamientos anormales en la actividad de BugaReport, para identificar posibles abusos, errores operativos o actividades que comprometan la seguridad de la plataforma.
+
+Criterios de aceptación:
+
+Detectar incrementos inusuales en la creación de reportes.
+Identificar múltiples intentos fallidos de autenticación.
+Detectar patrones de solicitudes anormales.
+Generar alertas para revisión administrativa.
+Registrar los eventos identificados sin bloquear automáticamente actividades legítimas.
+
+#12 Gestión de solicitudes y reclamaciones ciudadanas
+
+Como administrador, quiero disponer de un módulo para gestionar solicitudes, reclamaciones e inconformidades presentadas por los ciudadanos, para centralizar su atención y mantener un registro de las respuestas proporcionadas.
+
+Criterios de aceptación:
+
+Consultar las solicitudes recibidas.
+Clasificar las solicitudes por tipo.
+Registrar respuestas y observaciones.
+Actualizar el estado de atención.
+Consultar el historial de cada solicitud.

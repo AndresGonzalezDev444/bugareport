@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bugareport/modelos/incidente.dart';
+import 'package:bugareport/servicios/servicio_logger.dart';
 
 /// Capa de servicio para operaciones CRUD de incidentes contra Supabase.
 /// Funciona como Waze: obtiene incidentes activos para que los ciudadanos
@@ -40,15 +41,25 @@ class ServicioIncidentes {
 
   /// Obtiene los incidentes de un usuario específico ("Mis Reportes").
   Future<List<Incidente>> obtenerIncidentesUsuario(String idUsuario) async {
-    final respuesta = await _cliente
-        .from('incidents')
-        .select()
-        .eq('user_id', idUsuario)
-        .order('created_at', ascending: false);
+    try {
+      final respuesta = await _cliente
+          .from('incidents')
+          .select()
+          .eq('user_id', idUsuario)
+          .order('created_at', ascending: false);
 
-    return (respuesta as List)
-        .map((json) => Incidente.desdeJson(json as Map<String, dynamic>))
-        .toList();
+      return (respuesta as List)
+          .map((json) => Incidente.desdeJson(json as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      ServicioLogger.error(
+        'user_incidents_sync_failed',
+        excepcion: e,
+        componente: 'Incidentes',
+        operacion: 'sync',
+      );
+      rethrow;
+    }
   }
 
   /// Obtiene el conteo de incidentes activos (para el badge del mapa).
@@ -86,13 +97,23 @@ class ServicioIncidentes {
 
   /// Crea un nuevo reporte de incidente en Supabase.
   Future<Incidente> crearIncidente(Incidente incidente) async {
-    final respuesta = await _cliente
-        .from('incidents')
-        .insert(incidente.aJson())
-        .select()
-        .single();
+    try {
+      final respuesta = await _cliente
+          .from('incidents')
+          .insert(incidente.aJson())
+          .select()
+          .single();
 
-    return Incidente.desdeJson(respuesta);
+      return Incidente.desdeJson(respuesta);
+    } catch (e) {
+      ServicioLogger.error(
+        'create_incident_sync_failed',
+        excepcion: e,
+        componente: 'Incidentes',
+        operacion: 'sync',
+      );
+      rethrow;
+    }
   }
 
   // ── TIEMPO REAL: Stream de incidentes (como Waze en vivo) ──
@@ -108,9 +129,22 @@ class ServicioIncidentes {
     // Carga inicial inmediata
     obtenerIncidentesActivos().then((incidentes) {
       if (!controlador.isClosed) controlador.add(incidentes);
-    }).catchError((_) {
+    }).catchError((Object e) {
+      ServicioLogger.error(
+        'stream_initial_load_failed',
+        excepcion: e,
+        componente: 'Incidentes',
+        operacion: 'sync',
+      );
       if (!controlador.isClosed) controlador.add([]);
     });
+
+    var pollingActivo = false;
+    void asegurarPolling() {
+      if (pollingActivo) return;
+      pollingActivo = true;
+      _iniciarPolling(controlador);
+    }
 
     // Intentar suscripción Realtime
     try {
@@ -125,13 +159,26 @@ class ServicioIncidentes {
                   .toList();
               if (!controlador.isClosed) controlador.add(activos);
             },
-            onError: (_) {
-              // Realtime falló — el polling periódico compensará
+            onError: (Object e) {
+              // Realtime falló — activar polling periódico de respaldo
+              ServicioLogger.error(
+                'realtime_stream_failed',
+                excepcion: e,
+                componente: 'Incidentes',
+                operacion: 'realtime',
+              );
+              asegurarPolling();
             },
           );
-    } catch (_) {
+    } catch (e) {
       // Realtime no disponible — activar polling de respaldo
-      _iniciarPolling(controlador);
+      ServicioLogger.error(
+        'realtime_unavailable',
+        excepcion: e,
+        componente: 'Incidentes',
+        operacion: 'realtime',
+      );
+      asegurarPolling();
     }
 
     return controlador.stream;
@@ -146,8 +193,14 @@ class ServicioIncidentes {
       try {
         final incidentes = await obtenerIncidentesActivos();
         if (!controlador.isClosed) controlador.add(incidentes);
-      } catch (_) {
-        // Ignorar errores de red en el polling
+      } catch (e) {
+        // Ignorar errores de red en el polling (se registran sin interrumpir)
+        ServicioLogger.error(
+          'polling_failed',
+          excepcion: e,
+          componente: 'Incidentes',
+          operacion: 'sync',
+        );
       }
       return !controlador.isClosed;
     });

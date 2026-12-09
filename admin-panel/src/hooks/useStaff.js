@@ -72,7 +72,7 @@ export function useStaff() {
   }, []);
 
   // ── Asignar miembro a incidente ───────────────────────────────
-  const asignar = useCallback((incidentId, staffId, assignedBy = 'Admin') => {
+  const asignar = useCallback((incidentId, staffId, assignedBy = 'Admin', justification = '') => {
     setAssignments(prev => {
       const actuales = prev[incidentId] || [];
       // Evitar duplicados
@@ -81,6 +81,7 @@ export function useStaff() {
         staffId,
         assignedAt: new Date().toISOString(),
         assignedBy,
+        justification: justification || '',
       };
       const updated = { ...prev, [incidentId]: [...actuales, nueva] };
       guardar(STORAGE_KEY_ASSIGNMENTS, updated);

@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:bugareport/servicios/servicio_comunicados.dart';
 import 'package:bugareport/servicios/servicio_incidentes.dart';
+import 'package:bugareport/servicios/servicio_intervenciones.dart';
+import 'package:bugareport/modelos/contenido_ciudadano.dart';
 import 'package:bugareport/modelos/incidente.dart';
 import 'package:bugareport/pantallas/mapa/pantalla_mapa.dart';
 import 'package:bugareport/config/rutas_app.dart';
 import 'widgets/barra_superior.dart';
 import 'widgets/seccion_bienvenida.dart';
+import 'widgets/banner_comunicado.dart';
 import 'widgets/tarjeta_mapa.dart';
 import 'widgets/boton_reportar.dart';
 import 'widgets/cuadricula_acciones.dart';
 import 'widgets/seccion_categorias.dart';
+import 'widgets/seccion_servicios_ciudadanos.dart';
 import 'widgets/barra_emergencia.dart';
 import 'widgets/barra_navegacion.dart';
 
@@ -25,11 +30,14 @@ class PantallaInicio extends StatefulWidget {
 
 class _EstadoPantallaInicio extends State<PantallaInicio> {
   final _servicioIncidentes = ServicioIncidentes();
+  late final Stream<List<Incidente>> _streamIncidentes;
+  Comunicado? _comunicadoDestacado;
   int _indiceNavActual = 0;
 
   @override
   void initState() {
     super.initState();
+    _streamIncidentes = _servicioIncidentes.transmitirIncidentesActivos();
     // Barra de estado transparente para sensación inmersiva
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
@@ -37,6 +45,17 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
         statusBarIconBrightness: Brightness.dark,
       ),
     );
+    _cargarContenidoCiudadano();
+  }
+
+  Future<void> _cargarContenidoCiudadano() async {
+    // HU9: notificar localmente intervenciones urbanas nuevas (prioriza sectores del usuario).
+    ServicioIntervenciones.instancia.revisarNuevas();
+    // HU10: cargar comunicado destacado más reciente para el banner compacto.
+    final destacado = await ServicioComunicados.instancia.obtenerDestacado();
+    if (mounted && destacado != null) {
+      setState(() => _comunicadoDestacado = destacado);
+    }
   }
 
   @override
@@ -87,7 +106,7 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
   Widget _construirCuerpoDesplazable() {
     return StreamBuilder<List<Incidente>>(
       // Stream en tiempo real de Supabase — los incidentes nuevos aparecen al instante
-      stream: _servicioIncidentes.transmitirIncidentesActivos(),
+      stream: _streamIncidentes,
       builder: (context, instantanea) {
         final incidentes = instantanea.data ?? [];
 
@@ -107,6 +126,12 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                   children: [
                     // 1. Bienvenida
                     const SeccionBienvenida(),
+
+                    // 1b. Comunicado destacado más reciente (HU10)
+                    if (_comunicadoDestacado != null) ...[
+                      const SizedBox(height: 14),
+                      BannerComunicado(comunicado: _comunicadoDestacado!),
+                    ],
 
                     const SizedBox(height: 20),
 
@@ -138,6 +163,11 @@ class _EstadoPantallaInicio extends State<PantallaInicio> {
                         );
                       },
                     ),
+
+                    const SizedBox(height: 20),
+
+                    // 5b. Servicios ciudadanos (Comunicados, Intervenciones, PQRS, Ayuda)
+                    const SeccionServiciosCiudadanos(),
 
                     const SizedBox(height: 24),
 

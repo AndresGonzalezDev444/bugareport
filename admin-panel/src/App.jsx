@@ -16,6 +16,14 @@ import ReportsPage  from './pages/ReportsPage.jsx';
 import ConfigPage   from './pages/ConfigPage.jsx';
 import QuadrantsPage from './pages/QuadrantsPage.jsx';
 import WorkloadPage from './pages/WorkloadPage.jsx';
+import AnnouncementsPage   from './pages/AnnouncementsPage.jsx';
+import InterventionsPage   from './pages/InterventionsPage.jsx';
+import CitizenRequestsPage from './pages/CitizenRequestsPage.jsx';
+import ReopenRequestsPage  from './pages/ReopenRequestsPage.jsx';
+import SatisfactionPage    from './pages/SatisfactionPage.jsx';
+import AiDetectionPage     from './pages/AiDetectionPage.jsx';
+import MonitoringPage      from './pages/MonitoringPage.jsx';
+import BackupPage          from './pages/BackupPage.jsx';
 
 function ProtectedRoute({ element }) {
   const { isAuthenticated, loading } = useAuth();
@@ -110,6 +118,7 @@ export default function App() {
     onRemoverAsignacion: staffHook.removerAsignacion,
     getAsignaciones:     staffHook.getAsignaciones,
     staff:               staffHook.staff,
+    assignments:         staffHook.assignments,
     allIncidents:        incidents,
   };
 
@@ -224,6 +233,9 @@ export default function App() {
                 agregarStaff={staffHook.agregarStaff}
                 desactivarStaff={staffHook.desactivarStaff}
                 actualizarStaff={staffHook.actualizarStaff}
+                incidents={incidents}
+                onAsignar={staffHook.asignar}
+                onRegistrarAccion={historyHook.registrarAccion}
               />
             </Layout>
           } />
@@ -239,6 +251,16 @@ export default function App() {
           } />
         }
       />
+
+      {/* Sprint 3 */}
+      <Route path="/comunicados"   element={<ProtectedRoute element={<Layout {...layoutProps}><AnnouncementsPage /></Layout>} />} />
+      <Route path="/intervenciones" element={<ProtectedRoute element={<Layout {...layoutProps}><InterventionsPage /></Layout>} />} />
+      <Route path="/solicitudes"   element={<ProtectedRoute element={<Layout {...layoutProps}><CitizenRequestsPage /></Layout>} />} />
+      <Route path="/reaperturas"   element={<ProtectedRoute element={<Layout {...layoutProps}><ReopenRequestsPage incidents={incidents} updateStatus={updateStatus} onRegistrarAccion={historyHook.registrarAccion} /></Layout>} />} />
+      <Route path="/satisfaccion"  element={<ProtectedRoute element={<Layout {...layoutProps}><SatisfactionPage incidents={incidents} /></Layout>} />} />
+      <Route path="/deteccion-ia"  element={<ProtectedRoute element={<Layout {...layoutProps}><AiDetectionPage incidents={incidents} onRegistrarAccion={historyHook.registrarAccion} /></Layout>} />} />
+      <Route path="/monitoreo"     element={<ProtectedRoute element={<Layout {...layoutProps}><MonitoringPage incidents={incidents} /></Layout>} />} />
+      <Route path="/respaldos"     element={<ProtectedRoute element={<Layout {...layoutProps}><BackupPage incidents={incidents} /></Layout>} />} />
 
       {/* Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />

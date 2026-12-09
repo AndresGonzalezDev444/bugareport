@@ -1,5 +1,6 @@
 import { useState, useEffect, useContext, createContext, useCallback } from 'react';
 import { getSession, saveSession, clearSession, validateCredentials } from '../config/auth.js';
+import { logEvent } from '../services/systemLogger.js';
 
 // Contexto compartido — una sola fuente de verdad para toda la app
 const AuthContext = createContext(null);
@@ -21,6 +22,13 @@ export function AuthProvider({ children }) {
       setIsAuthenticated(true);      // ← actualiza el estado global compartido
       return { success: true };
     }
+    logEvent({
+      component: 'auth',
+      operation: 'auth',
+      level: 'warn',
+      message: 'Intento fallido de inicio de sesion en panel administrativo',
+      meta: { reason: 'invalid_credentials' },
+    });
     return { success: false, error: 'Credenciales incorrectas. Acceso denegado.' };
   }, []);
 

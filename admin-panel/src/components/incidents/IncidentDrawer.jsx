@@ -6,6 +6,8 @@ import {
 import { StatusBadge, SeverityBadge, CategoryBadge } from '../ui/Badge.jsx';
 import { CATEGORY_LABELS, formatDateTime, timeAgo, incidentId } from '../../utils/statusHelpers.js';
 import { findDuplicates } from '../../utils/duplicateDetector.js';
+import { suggestAssignment } from '../../utils/autoAssign.js';
+import { checkAiHealth, analyzeImageUrl, fallbackAnalyzeIncident } from '../../services/aiService.js';
 import HistoryTimeline from './HistoryTimeline.jsx';
 import DuplicatesPanel from './DuplicatesPanel.jsx';
 
@@ -53,9 +55,9 @@ function StatusProgressBar({ status }) {
 
 export default function IncidentDrawer({
   incident, onClose, onUpdateStatus, onUpdateQuadrant,
-  // Props de Sprint 2
+  // Props de Sprint 2 y 3
   onRegistrarAccion, getHistorial,
-  onAsignar, onRemoverAsignacion, getAsignaciones, staff,
+  onAsignar, onRemoverAsignacion, getAsignaciones, staff, assignments,
   allIncidents,
 }) {
   const [feedback,   setFeedback]  = useState(null);
@@ -64,7 +66,10 @@ export default function IncidentDrawer({
   const [savingQuad, setSavingQuad] = useState(false);
   const [quadFb,     setQuadFb]    = useState(null);
   const [selectedStaffId, setSelectedStaffId] = useState('');
+  const [assignNote, setAssignNote] = useState('');
   const [descartados, setDescartados] = useState([]);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiQuick, setAiQuick] = useState(null);
 
   if (!incident) return null;
 
@@ -90,6 +95,35 @@ export default function IncidentDrawer({
   // Staff disponible (sin los ya asignados)
   const staffAsignadoIds = new Set(asignaciones.map(a => a.staffId));
   const staffDisponible  = (staff || []).filter(s => !staffAsignadoIds.has(s.id) && s.activo !== false);
+
+  // Sugerencia inteligente HU2
+  const sugerencia = useMemo(
+    () => suggestAssignment(incident, staff, assignments || {}),
+    [incident, staff, assignments]
+  );
+
+  // Analisis rapido IA HU1 (no modifica estado automaticamente)
+  async function handleQuickAI() {
+    setAiBusy(true);
+    try {
+      const h = await checkAiHealth();
+      let res;
+      if (h.online && incident.photo_url) {
+        try {
+          res = await analyzeImageUrl(incident.photo_url, {
+            description: `${incident.title || ''} ${incident.description || ''}`,
+          });
+        } catch {
+          res = fallbackAnalyzeIncident(incident);
+        }
+      } else {
+        res = fallbackAnalyzeIncident(incident);
+      }
+      setAiQuick(res);
+    } finally {
+      setAiBusy(false);
+    }
+  }
 
   // ── Cambiar status ────────────────────────────────────────────
   async function handleStatus(newStatus) {
@@ -129,17 +163,21 @@ export default function IncidentDrawer({
     setTimeout(() => setQuadFb(null), 2500);
   }
 
-  // ── Asignar personal ──────────────────────────────────────────
-  function handleAsignarStaff() {
-    if (!selectedStaffId) return;
-    const miembro = staffDisponible.find(s => s.id === selectedStaffId);
-    onAsignar?.(incident.id, selectedStaffId);
+  // ── Asignar personal (manual o sugerencia inteligente HU2) ────
+  function handleAsignarStaff(overrideStaffId, overrideJustificacion) {
+    const targetId = overrideStaffId || selectedStaffId;
+    if (!targetId) return;
+    const miembro = staffDisponible.find(s => s.id === targetId) || (staff || []).find(s => s.id === targetId);
+    const justificacion = overrideJustificacion || assignNote.trim() || `Asignacion manual a ${miembro?.nombre || targetId}`;
+    onAsignar?.(incident.id, targetId, overrideStaffId ? 'Auto-IA / Admin' : 'Admin', justificacion);
     onRegistrarAccion?.(incident.id, {
-      action: 'personal_asignado',
-      newValue: miembro ? `${miembro.nombre} (${miembro.cargo})` : selectedStaffId,
+      action: overrideStaffId ? 'asignacion_inteligente' : 'personal_asignado',
+      newValue: miembro ? `${miembro.nombre} (${miembro.cargo})` : targetId,
       adminName: 'Admin',
+      notes: justificacion,
     });
     setSelectedStaffId('');
+    setAssignNote('');
   }
 
   function handleRemoverStaff(staffId) {
@@ -226,6 +264,8 @@ export default function IncidentDrawer({
                   src={incident.photo_url}
                   alt="Evidencia fotográfica del reporte ciudadano"
                   className="photo-main"
+                  loading="lazy"
+                  decoding="async"
                   onError={() => setImgError(true)}
                 />
               ) : (
@@ -241,6 +281,35 @@ export default function IncidentDrawer({
                   {gpsStr}
                 </span>
               </div>
+            </div>
+
+            {/* Analisis IA rapido (HU1 - solo sugerencia, no cambia estado) */}
+            <div style={{ marginTop: 10 }}>
+              <button className="btn btn-outline" style={{ fontSize: '0.74rem', padding: '5px 10px' }} onClick={handleQuickAI} disabled={aiBusy}>
+                <IconCamera size={12} /> {aiBusy ? 'Analizando foto...' : 'Analizar evidencia con IA'}
+              </button>
+              {aiQuick && (
+                <div style={{ marginTop: 8, padding: 10, borderRadius: 8, background: 'var(--bg-header)', border: '1px solid var(--border-medium)', fontSize: '0.75rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: 'var(--color-navy)', marginBottom: 4 }}>
+                    <span>Sugerencia IA: {aiQuick.label} ({aiQuick.confidence}%)</span>
+                    <span>Sev. sugerida: {aiQuick.severity}</span>
+                  </div>
+                  <div style={{ color: 'var(--color-text-muted)', marginBottom: 6 }}>{aiQuick.recommendation}</div>
+                  {aiQuick.annotated && aiQuick.engine === 'yolov8' && (
+                    <img src={aiQuick.annotated} alt="IA" style={{ width: '100%', maxHeight: 170, objectFit: 'cover', borderRadius: 6, marginBottom: 6 }} />
+                  )}
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button className="btn btn-primary" style={{ fontSize: '0.7rem', padding: '3px 8px' }} onClick={() => {
+                      onRegistrarAccion?.(incident.id, { action: 'ia_aceptada', newValue: `${aiQuick.label} (${aiQuick.confidence}%) · ${aiQuick.severity}`, adminName: 'Admin', notes: 'Sugerencia IA aceptada (sin cambio automatico de estado)' });
+                      setAiQuick(null);
+                    }}>Aceptar sugerencia</button>
+                    <button className="btn btn-ghost" style={{ fontSize: '0.7rem', padding: '3px 8px' }} onClick={() => {
+                      onRegistrarAccion?.(incident.id, { action: 'ia_rechazada', newValue: aiQuick.label, adminName: 'Admin', notes: 'Sugerencia IA rechazada' });
+                      setAiQuick(null);
+                    }}>Rechazar</button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -376,49 +445,99 @@ export default function IncidentDrawer({
                 <div className="drawer-section-title" style={{ marginBottom: 8 }}>Personal asignado</div>
                 {asignaciones.length === 0 ? (
                   <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
-                    Sin personal asignado — agrega un miembro abajo
+                    Sin personal asignado — usa la asignacion inteligente o selecciona abajo
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {asignaciones.map(asig => (
-                      <span key={asig.staffId} style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 5,
-                        background: 'rgba(91,5,16,0.08)', border: '1px solid rgba(91,5,16,0.2)',
-                        borderRadius: 'var(--radius-pill)', padding: '3px 10px', fontSize: '0.6875rem', fontWeight: 600, color: 'var(--color-navy)',
+                      <div key={asig.staffId} style={{
+                        background: 'rgba(91,5,16,0.06)', border: '1px solid rgba(91,5,16,0.18)',
+                        borderRadius: 8, padding: '6px 10px',
                       }}>
-                        {asig.miembro ? `${asig.miembro.nombre} · ${asig.miembro.cargo}` : asig.staffId}
-                        <button onClick={() => handleRemoverStaff(asig.staffId)}
-                          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', opacity: 0.5 }}>
-                          <IconX size={9} />
-                        </button>
-                      </span>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-navy)' }}>
+                            {asig.miembro ? `${asig.miembro.nombre} · ${asig.miembro.cargo}` : asig.staffId}
+                          </span>
+                          <button onClick={() => handleRemoverStaff(asig.staffId)}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', opacity: 0.6 }}>
+                            <IconX size={10} />
+                          </button>
+                        </div>
+                        {asig.justification && (
+                          <div style={{ fontSize: '0.67rem', color: 'var(--color-text-muted)', marginTop: 3 }}>
+                            {asig.justification}
+                          </div>
+                        )}
+                      </div>
                     ))}
                   </div>
                 )}
               </div>
 
+              {/* Propuesta de asignacion inteligente (HU2) */}
+              {sugerencia && (
+                <div style={{ background: '#fff', border: '1px solid var(--border-medium)', borderRadius: 8, padding: '10px 12px', marginBottom: 10 }}>
+                  <div style={{ fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-primary)', marginBottom: 4 }}>
+                    Asignacion inteligente sugerida
+                  </div>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--color-navy)' }}>
+                    {sugerencia.staff.nombre} — {sugerencia.staff.cargo}
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', marginTop: 3, lineHeight: 1.45 }}>
+                    {sugerencia.justification}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                    <button
+                      className="btn btn-primary"
+                      style={{ fontSize: '0.72rem', padding: '4px 10px' }}
+                      onClick={() => handleAsignarStaff(sugerencia.staff.id, sugerencia.justification)}
+                    >
+                      <IconCheck size={11} /> Aceptar sugerencia
+                    </button>
+                    <button
+                      className="btn btn-ghost"
+                      style={{ fontSize: '0.72rem', padding: '4px 8px' }}
+                      onClick={() => { setSelectedStaffId(sugerencia.alternatives[0]?.miembro?.id || ''); setAssignNote(`Modificada desde sugerencia (${sugerencia.staff.nombre}): `); }}
+                    >
+                      Modificar responsable
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Selector para agregar personal */}
               {staffDisponible.length > 0 && (
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <select
-                    value={selectedStaffId}
-                    onChange={e => setSelectedStaffId(e.target.value)}
-                    className="select-filter"
-                    style={{ flex: 1, fontSize: '0.8125rem' }}
-                  >
-                    <option value="">Seleccionar personal...</option>
-                    {staffDisponible.map(s => (
-                      <option key={s.id} value={s.id}>{s.nombre} — {s.cargo}</option>
-                    ))}
-                  </select>
-                  <button
-                    className="btn btn-outline"
-                    style={{ whiteSpace: 'nowrap', fontSize: '0.75rem', padding: '6px 12px' }}
-                    onClick={handleAsignarStaff}
-                    disabled={!selectedStaffId}
-                  >
-                    + Asignar
-                  </button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <select
+                      value={selectedStaffId}
+                      onChange={e => setSelectedStaffId(e.target.value)}
+                      className="select-filter"
+                      style={{ flex: 1, fontSize: '0.8125rem' }}
+                    >
+                      <option value="">Seleccionar personal...</option>
+                      {staffDisponible.map(s => (
+                        <option key={s.id} value={s.id}>{s.nombre} — {s.cargo}</option>
+                      ))}
+                    </select>
+                    <button
+                      className="btn btn-outline"
+                      style={{ whiteSpace: 'nowrap', fontSize: '0.75rem', padding: '6px 12px' }}
+                      onClick={() => handleAsignarStaff()}
+                      disabled={!selectedStaffId}
+                    >
+                      + Asignar
+                    </button>
+                  </div>
+                  {selectedStaffId && (
+                    <input
+                      type="text"
+                      value={assignNote}
+                      onChange={e => setAssignNote(e.target.value)}
+                      placeholder="Justificacion de la asignacion (opcional)..."
+                      style={{ padding: '5px 8px', fontSize: '0.75rem', border: '1px solid var(--border-medium)', borderRadius: 6, background: '#fff' }}
+                    />
+                  )}
                 </div>
               )}
             </div>

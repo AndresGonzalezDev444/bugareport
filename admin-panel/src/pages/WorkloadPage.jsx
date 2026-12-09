@@ -2,7 +2,9 @@
 // HU5 - Control de carga de trabajo del personal con CRUD completo
 
 import { useMemo, useState } from 'react';
-import { IconSquad, IconAlert, IconX, IconCheck, IconUser } from '../components/ui/Icons.jsx';
+import { IconSquad, IconAlert, IconX, IconCheck, IconUser, IconValidate } from '../components/ui/Icons.jsx';
+import { loadAssignRules, saveAssignRules, DEFAULT_RULES, suggestAssignment } from '../utils/autoAssign.js';
+import { CATEGORY_LABELS, incidentId } from '../utils/statusHelpers.js';
 
 function BarraCarga({ valor, maximo }) {
   const pct = maximo > 0 ? Math.round((valor / maximo) * 100) : 0;
@@ -55,7 +57,11 @@ const ESPECIALIDADES = [
 
 const FORM_VACIO = { nombre: '', cargo: '', especialidad: '', telefono: '' };
 
-export default function WorkloadPage({ staff, assignments, agregarStaff, desactivarStaff, actualizarStaff }) {
+export default function WorkloadPage({ staff, assignments, agregarStaff, desactivarStaff, actualizarStaff, incidents = [], onAsignar, onRegistrarAccion }) {
+  const [vista, setVista]               = useState('personal'); // 'personal' | 'auto'
+  const [rules, setRules]               = useState(loadAssignRules);
+  const [overrideSel, setOverrideSel]   = useState({});
+  const [autoMsg, setAutoMsg]           = useState('');
   const [modalAbierto, setModalAbierto] = useState(false);
   const [editando, setEditando]         = useState(null); // null = nuevo, objeto = editar
   const [form, setForm]                 = useState(FORM_VACIO);
@@ -84,6 +90,63 @@ export default function WorkloadPage({ staff, assignments, agregarStaff, desacti
   const maxCarga          = cargas.reduce((m, c) => Math.max(m, c.totalAsignados), 0);
   const totalAsignaciones = cargas.reduce((s, c) => s + c.totalAsignados, 0);
   const staffActivo       = staff.filter(s => s.activo).length;
+
+  // Incidentes sin asignar con propuesta inteligente (HU2)
+  const sinAsignar = useMemo(() => {
+    return (incidents || [])
+      .filter(i => i.status !== 'resuelto' && (!assignments?.[i.id] || assignments[i.id].length === 0))
+      .map(inc => ({ inc, sug: suggestAssignment(inc, staff, assignments, rules) }));
+  }, [incidents, staff, assignments, rules]);
+
+  function updateRule(id, patch) {
+    setRules(prev => {
+      const next = prev.map(r => (r.id === id ? { ...r, ...patch } : r));
+      saveAssignRules(next);
+      return next;
+    });
+  }
+
+  function ejecutarUna(inc, sug) {
+    const chosenId = overrideSel[inc.id] || sug?.staff?.id;
+    if (!chosenId) return;
+    const chosen = staff.find(s => s.id === chosenId);
+    const modified = overrideSel[inc.id] && overrideSel[inc.id] !== sug?.staff?.id;
+    const just = modified
+      ? `Asignacion ajustada por coordinador a ${chosen?.nombre} (${chosen?.cargo}); sugerencia inicial: ${sug?.staff?.nombre || 'ninguna'}.`
+      : (sug?.justification || 'Asignacion automatica por reglas.');
+    onAsignar?.(inc.id, chosenId, modified ? 'Coordinador' : 'Auto-Reglas', just);
+    onRegistrarAccion?.(inc.id, {
+      action: 'asignacion_inteligente',
+      newValue: chosen ? `${chosen.nombre} (${chosen.cargo})` : chosenId,
+      adminName: 'Admin',
+      notes: just,
+    });
+    setAutoMsg(`Asignado ${incidentId(inc.id)} a ${chosen?.nombre || chosenId}.`);
+    setTimeout(() => setAutoMsg(''), 3500);
+  }
+
+  function ejecutarLote() {
+    let localAsigs = { ...(assignments || {}) };
+    let count = 0;
+    sinAsignar.forEach(({ inc }) => {
+      const sug = suggestAssignment(inc, staff, localAsigs, rules);
+      const chosenId = overrideSel[inc.id] || sug?.staff?.id;
+      if (!chosenId) return;
+      const chosen = staff.find(s => s.id === chosenId);
+      const just = sug?.justification || 'Asignacion automatica en lote.';
+      onAsignar?.(inc.id, chosenId, 'Auto-Reglas', just);
+      onRegistrarAccion?.(inc.id, {
+        action: 'asignacion_inteligente',
+        newValue: chosen ? `${chosen.nombre} (${chosen.cargo})` : chosenId,
+        adminName: 'Admin',
+        notes: just,
+      });
+      localAsigs = { ...localAsigs, [inc.id]: [{ staffId: chosenId }] };
+      count++;
+    });
+    setAutoMsg(`Se ejecutaron ${count} asignacion(es) automaticas con balanceo de carga.`);
+    setTimeout(() => setAutoMsg(''), 4000);
+  }
 
   // ── CRUD ──────────────────────────────────────────────────────
   function abrirNuevo() {
@@ -144,6 +207,138 @@ export default function WorkloadPage({ staff, assignments, agregarStaff, desacti
       </div>
 
       <div className="page-content">
+        {/* Tabs Personal / Asignacion automatica HU2 */}
+        <div style={{ display: 'flex', gap: 6, marginBottom: 16, borderBottom: '1px solid var(--border-soft)' }}>
+          {[
+            { id: 'personal', label: 'Personal y carga' },
+            { id: 'auto',     label: `Asignacion inteligente (${sinAsignar.length} sin asignar)` },
+          ].map(t => (
+            <button
+              key={t.id}
+              onClick={() => setVista(t.id)}
+              style={{
+                padding: '8px 16px', border: 'none', cursor: 'pointer', fontSize: '0.8125rem', fontWeight: 700,
+                background: vista === t.id ? 'rgba(91,5,16,0.08)' : 'transparent',
+                color: vista === t.id ? 'var(--color-primary)' : 'var(--color-text-muted)',
+                borderBottom: vista === t.id ? '2px solid var(--color-primary)' : '2px solid transparent',
+                borderRadius: '6px 6px 0 0',
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {vista === 'auto' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {autoMsg && (
+              <div style={{ padding: '10px 14px', background: '#DCFCE7', color: '#166534', borderRadius: 8, fontSize: '0.82rem', fontWeight: 600 }}>
+                {autoMsg}
+              </div>
+            )}
+
+            {/* Reglas configurables */}
+            <div className="card" style={{ overflow: 'hidden' }}>
+              <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div className="card-title">Reglas de asignacion automatica</div>
+                  <div className="card-subtitle">Define la entidad, especialidades preferidas y tope de carga por categoria</div>
+                </div>
+                <button className="btn btn-ghost" style={{ fontSize: '0.75rem' }} onClick={() => { setRules(DEFAULT_RULES); saveAssignRules(DEFAULT_RULES); }}>
+                  Restaurar reglas
+                </button>
+              </div>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Categoria</th>
+                    <th>Entidad responsable</th>
+                    <th>Especialidades</th>
+                    <th style={{ width: 110 }}>Carga max.</th>
+                    <th style={{ width: 90 }}>Activa</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rules.map(r => (
+                    <tr key={r.id}>
+                      <td style={{ fontWeight: 700 }}>{CATEGORY_LABELS[r.category] || r.category}</td>
+                      <td>
+                        <input
+                          value={r.entity}
+                          onChange={e => updateRule(r.id, { entity: e.target.value })}
+                          style={{ width: '100%', padding: '5px 8px', fontSize: '0.8rem', border: '1px solid var(--border-medium)', borderRadius: 6 }}
+                        />
+                      </td>
+                      <td style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)' }}>{(r.specialties || []).join(', ')}</td>
+                      <td>
+                        <input
+                          type="number" min={1} max={30} value={r.maxLoad}
+                          onChange={e => updateRule(r.id, { maxLoad: Number(e.target.value) || 1 })}
+                          style={{ width: 70, padding: '4px 8px', fontSize: '0.8rem', border: '1px solid var(--border-medium)', borderRadius: 6 }}
+                        />
+                      </td>
+                      <td>
+                        <input type="checkbox" checked={r.enabled !== false} onChange={e => updateRule(r.id, { enabled: e.target.checked })} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Propuestas de asignacion para incidentes sin asignar */}
+            <div className="card" style={{ overflow: 'hidden' }}>
+              <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <div>
+                  <div className="card-title">Propuestas de asignacion ({sinAsignar.length})</div>
+                  <div className="card-subtitle">El coordinador puede aceptar, ajustar o ejecutar todas las asignaciones con su justificacion</div>
+                </div>
+                {sinAsignar.length > 0 && (
+                  <button className="btn btn-primary" onClick={ejecutarLote}>
+                    <IconValidate size={13} /> Ejecutar asignacion automatica ({sinAsignar.length})
+                  </button>
+                )}
+              </div>
+              {sinAsignar.length === 0 ? (
+                <div className="empty-state" style={{ padding: 40 }}>
+                  <div className="empty-state-title">Todos los incidentes activos tienen responsable asignado</div>
+                </div>
+              ) : (
+                <div>
+                  {sinAsignar.map(({ inc, sug }) => (
+                    <div key={inc.id} style={{ padding: '12px 18px', borderBottom: '1px solid var(--border-soft)', display: 'grid', gridTemplateColumns: '1fr 220px 110px', gap: 14, alignItems: 'center' }}>
+                      <div>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 3 }}>
+                          <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-primary)' }}>{incidentId(inc.id)}</span>
+                          <span style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--color-navy)' }}>{inc.title}</span>
+                          <span style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }}>{inc.quadrant || 'Sin asignar'}</span>
+                        </div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', lineHeight: 1.4 }}>
+                          {sug ? sug.justification : 'Sin personal activo disponible'}
+                        </div>
+                      </div>
+                      <select
+                        className="select-filter"
+                        value={overrideSel[inc.id] ?? sug?.staff?.id ?? ''}
+                        onChange={e => setOverrideSel(p => ({ ...p, [inc.id]: e.target.value }))}
+                        style={{ fontSize: '0.78rem' }}
+                      >
+                        {staff.filter(s => s.activo !== false).map(s => (
+                          <option key={s.id} value={s.id}>{s.nombre} — {s.cargo}</option>
+                        ))}
+                      </select>
+                      <button className="btn btn-outline" style={{ fontSize: '0.76rem' }} onClick={() => ejecutarUna(inc, sug)} disabled={!sug && !overrideSel[inc.id]}>
+                        Asignar
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {vista === 'personal' && <>
 
         {/* KPIs */}
         <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', marginBottom: 20 }}>
@@ -319,6 +514,7 @@ export default function WorkloadPage({ staff, assignments, agregarStaff, desacti
             </div>
           </div>
         )}
+        </>}
       </div>
 
       {/* ── Modal CRUD ── */}

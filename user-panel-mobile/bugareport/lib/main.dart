@@ -14,6 +14,10 @@ import 'pantallas/mapa/pantalla_mapa.dart';
 import 'pantallas/ajustes/pantalla_ajustes.dart';
 import 'pantallas/reportar/pantalla_nuevo_reporte.dart';
 import 'pantallas/mis_reportes/pantalla_mis_reportes.dart';
+import 'pantallas/ayuda/pantalla_ayuda.dart';
+import 'pantallas/comunicados/pantalla_comunicados.dart';
+import 'pantallas/intervenciones/pantalla_intervenciones.dart';
+import 'pantallas/solicitudes/pantalla_solicitudes.dart';
 import 'servicios/servicio_notificaciones.dart';
 
 Future<void> main() async {
@@ -59,6 +63,10 @@ class AplicacionBugaReport extends StatelessWidget {
         RutasApp.mapa: (_) => const PantallaMapa(),
         RutasApp.ajustes: (_) => const PantallaAjustes(),
         RutasApp.misReportes: (_) => const PantallaMisReportes(),
+        RutasApp.ayuda: (_) => const PantallaAyuda(),
+        RutasApp.comunicados: (_) => const PantallaComunicados(),
+        RutasApp.intervenciones: (_) => const PantallaIntervenciones(),
+        RutasApp.solicitudes: (_) => const PantallaSolicitudes(),
       },
 
       // ── Rutas con argumentos (nuevoReporte acepta {categoria}) ──

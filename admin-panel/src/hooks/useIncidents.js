@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '../config/supabase.js';
 import { MOCK_INCIDENTS } from '../utils/mockData.js';
+import { logEvent } from '../services/systemLogger.js';
+
+let realtimeStatus = isSupabaseConfigured ? 'connecting' : 'demo';
+export function getRealtimeStatus() { return realtimeStatus; }
 
 export function useIncidents() {
   const [incidents,  setIncidents]  = useState([]);
@@ -41,7 +45,8 @@ export function useIncidents() {
             nombre_completo, email, celular, comuna
           )
         `)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(500);
 
       if (!joinResult.error) {
         data     = joinResult.data;
@@ -56,7 +61,8 @@ export function useIncidents() {
             latitude, longitude, photo_url, status, quadrant,
             address, created_at, updated_at, admin_notes
           `)
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+        .limit(500);
 
         data    = simpleResult.data;
         sbError = simpleResult.error;
@@ -76,6 +82,7 @@ export function useIncidents() {
     } catch (err) {
       console.error('[useIncidents] Error al cargar incidentes:', err.message);
       setError(err.message);
+      logEvent({ component: 'incidents', operation: 'sync', level: 'error', message: err.message });
       // FIX 2: NUNCA limpiar los incidentes existentes si hay un error.
       // Los incidentes que ya estaban en pantalla se mantienen.
       // (no llamamos setIncidents aquí)
@@ -127,10 +134,10 @@ export function useIncidents() {
       )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
-          console.log('[Realtime] Conectado — canal incidents-realtime activo');
-        }
-        if (status === 'CHANNEL_ERROR') {
-          console.error('[Realtime] Error en el canal — reintentando...');
+          realtimeStatus = 'connected';
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          realtimeStatus = 'error';
+          logEvent({ component: 'realtime', operation: 'realtime', level: 'error', message: `Canal incidents-realtime: ${status}` });
         }
       });
 
@@ -157,8 +164,8 @@ export function useIncidents() {
       .eq('id', id);
 
     if (sbError) {
-      // Revertir solo el incidente afectado — no limpiar todo
       console.error('[updateStatus] Error:', sbError.message);
+      logEvent({ component: 'incidents', operation: 'update_status', level: 'error', message: sbError.message });
       // Hacemos un fetch suave para restaurar ese incidente
       const { data } = await supabase
         .from('incidents')
@@ -191,6 +198,7 @@ export function useIncidents() {
 
     if (sbError) {
       console.error('[updateQuadrant] Error:', sbError.message);
+      logEvent({ component: 'incidents', operation: 'update_quadrant', level: 'error', message: sbError.message });
       return { success: false, error: sbError.message };
     }
     return { success: true };

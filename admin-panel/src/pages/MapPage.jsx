@@ -22,7 +22,7 @@ function StatBadge({ label, value, color }) {
 
 export default function MapPage({
   incidents, loading, updateStatus, updateQuadrant,
-  onRegistrarAccion, getHistorial, onAsignar, onRemoverAsignacion, getAsignaciones, staff, allIncidents,
+  onRegistrarAccion, getHistorial, onAsignar, onRemoverAsignacion, getAsignaciones, staff, assignments, allIncidents,
 }) {
   const [selected,       setSelected]       = useState(null);
   const [layer,          setLayer]          = useState('Cuadrantes');
@@ -241,6 +241,7 @@ export default function MapPage({
             onRemoverAsignacion={onRemoverAsignacion}
             getAsignaciones={getAsignaciones}
             staff={staff}
+            assignments={assignments}
             allIncidents={allIncidents || incidents}
           />
         </div>

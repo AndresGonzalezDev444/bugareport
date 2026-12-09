@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bugareport/config/rutas_app.dart';
 import 'package:bugareport/config/tema_app.dart';
 import 'package:bugareport/widgets/compartidos/pastilla_conexion.dart';
 
@@ -42,7 +43,7 @@ class BarraSuperior extends StatelessWidget {
                   children: [
                     IconButton(
                       onPressed: () {
-                        // TODO: Navegar a notificaciones
+                        Navigator.of(context).pushNamed(RutasApp.comunicados);
                       },
                       icon: const Icon(
                         Icons.notifications_outlined,

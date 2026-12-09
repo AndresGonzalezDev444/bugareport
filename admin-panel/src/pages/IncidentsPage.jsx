@@ -5,7 +5,7 @@ import { IconRefresh } from '../components/ui/Icons.jsx';
 
 export default function IncidentsPage({
   incidents, loading, updateStatus, updateQuadrant, refetch,
-  onRegistrarAccion, getHistorial, onAsignar, onRemoverAsignacion, getAsignaciones, staff, allIncidents,
+  onRegistrarAccion, getHistorial, onAsignar, onRemoverAsignacion, getAsignaciones, staff, assignments, allIncidents,
 }) {
   const [selected, setSelected] = useState(null);
 
@@ -38,7 +38,7 @@ export default function IncidentsPage({
             <span className="loading-spinner" />
           </div>
         ) : (
-          <IncidentTable incidents={incidents} onSelectIncident={setSelected} />
+          <IncidentTable incidents={incidents} onSelectIncident={setSelected} serverSide />
         )}
       </div>
 
@@ -54,6 +54,7 @@ export default function IncidentsPage({
           onRemoverAsignacion={onRemoverAsignacion}
           getAsignaciones={getAsignaciones}
           staff={staff}
+          assignments={assignments}
           allIncidents={allIncidents || incidents}
         />
       )}

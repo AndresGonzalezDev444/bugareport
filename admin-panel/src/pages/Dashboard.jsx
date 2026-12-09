@@ -61,7 +61,7 @@ function ProgressBar({ label, value, max, color }) {
 
 export default function Dashboard({
   incidents, loading, updateStatus, updateQuadrant, refetch,
-  onRegistrarAccion, getHistorial, onAsignar, onRemoverAsignacion, getAsignaciones, staff, allIncidents,
+  onRegistrarAccion, getHistorial, onAsignar, onRemoverAsignacion, getAsignaciones, staff, assignments, allIncidents,
 }) {
   const [selectedId, setSelectedId] = useState(null);
 
@@ -392,6 +392,7 @@ export default function Dashboard({
             onRemoverAsignacion={onRemoverAsignacion}
             getAsignaciones={getAsignaciones}
             staff={staff}
+            assignments={assignments}
             allIncidents={allIncidents || incidents}
           />
         </div>

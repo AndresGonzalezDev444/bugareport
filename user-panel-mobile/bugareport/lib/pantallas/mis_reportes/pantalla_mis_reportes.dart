@@ -3,9 +3,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bugareport/config/tema_app.dart';
 import 'package:bugareport/config/rutas_app.dart';
+import 'package:bugareport/modelos/contenido_ciudadano.dart';
 import 'package:bugareport/modelos/incidente.dart';
 import 'package:bugareport/servicios/servicio_incidentes.dart';
 import 'package:bugareport/servicios/servicio_borrador.dart';
+import 'package:bugareport/servicios/servicio_post_resolucion.dart';
 import 'widgets/tarjeta_incidente.dart';
 
 /// Pantalla "Mis Reportes" — muestra todos los incidentes del usuario autenticado.
@@ -28,6 +30,8 @@ class _EstadoPantallaMisReportes extends State<PantallaMisReportes> {
 
   List<Incidente> _todos = [];
   List<Incidente> _filtrados = [];
+  Map<String, CalificacionIncidente> _calificaciones = {};
+  Map<String, SolicitudReapertura> _reaperturas = {};
   bool _cargando = true;
   String _filtroActual = 'todos';
   int _cantidadBorradores = 0;
@@ -62,9 +66,23 @@ class _EstadoPantallaMisReportes extends State<PantallaMisReportes> {
       final incidentes = futures[0] as List<Incidente>;
       final hayBorrador = futures[1] as bool;
 
+      // Cargar en lote calificaciones (HU7) y reaperturas (HU8) de los resueltos.
+      final idsResueltos = incidentes
+          .where((i) => i.estado == 'resuelto')
+          .map((i) => i.id)
+          .toList();
+      final postRes = await Future.wait([
+        ServicioPostResolucion.instancia
+            .obtenerCalificacionesPorIncidentes(idsResueltos),
+        ServicioPostResolucion.instancia
+            .obtenerReaperturasPorIncidentes(idsResueltos),
+      ]);
+
       if (mounted) {
         setState(() {
           _todos = incidentes;
+          _calificaciones = postRes[0] as Map<String, CalificacionIncidente>;
+          _reaperturas = postRes[1] as Map<String, SolicitudReapertura>;
           _cantidadBorradores = hayBorrador ? 1 : 0;
           _cargando = false;
         });
@@ -149,6 +167,25 @@ class _EstadoPantallaMisReportes extends State<PantallaMisReportes> {
                                   incidente: i,
                                   alVerMapa: () =>
                                       Navigator.of(context).pushNamed(RutasApp.mapa),
+                                  calificacion: _calificaciones[i.id],
+                                  reapertura: _reaperturas[i.id],
+                                  alCalificar: (cal) {
+                                    setState(() {
+                                      _calificaciones = {
+                                        ..._calificaciones,
+                                        i.id: cal,
+                                      };
+                                    });
+                                  },
+                                  alSolicitarReapertura: (reap) {
+                                    setState(() {
+                                      _reaperturas = {
+                                        ..._reaperturas,
+                                        i.id: reap,
+                                      };
+                                    });
+                                  },
+                                  alRecargarPostResolucion: _cargarDatos,
                                 ),
                               ))
                           .toList(),

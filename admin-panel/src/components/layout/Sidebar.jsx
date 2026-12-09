@@ -1,7 +1,8 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   IconDashboard, IconMap, IconList, IconChart,
-  IconReport, IconLogout, IconSettings, IconLocation, IconSquad
+  IconReport, IconLogout, IconSettings, IconLocation, IconSquad,
+  IconCamera, IconBell, IconClock, IconAlert, IconTrend, IconRefresh, IconSend, IconValidate
 } from '../ui/Icons.jsx';
 
 const NAV_ITEMS = [
@@ -12,6 +13,25 @@ const NAV_ITEMS = [
   { to: '/informes',  label: 'Informes',      Icon: IconReport },
   { to: '/cuadrantes',label: 'Cuadrantes',    Icon: IconLocation },
   { to: '/personal',  label: 'Personal',      Icon: IconSquad },
+];
+
+const NAV_SPRINT3 = [
+  { label: 'Gestion ciudadana', items: [
+    { to: '/solicitudes',  label: 'Solicitudes',      Icon: IconSend },
+    { to: '/reaperturas',  label: 'Reaperturas',      Icon: IconRefresh },
+    { to: '/satisfaccion', label: 'Satisfaccion',     Icon: IconTrend },
+  ]},
+  { label: 'Comunicacion', items: [
+    { to: '/comunicados',    label: 'Comunicados',    Icon: IconBell },
+    { to: '/intervenciones', label: 'Intervenciones', Icon: IconClock },
+  ]},
+  { label: 'Inteligencia', items: [
+    { to: '/deteccion-ia', label: 'Deteccion IA',     Icon: IconCamera },
+  ]},
+  { label: 'Plataforma', items: [
+    { to: '/monitoreo',    label: 'Monitoreo',        Icon: IconAlert },
+    { to: '/respaldos',    label: 'Respaldos',        Icon: IconValidate },
+  ]},
 ];
 
 export default function Sidebar({ onLogout, incidentCount }) {
@@ -49,6 +69,18 @@ export default function Sidebar({ onLogout, incidentCount }) {
               <span className="nav-badge">{incidentCount > 99 ? '99+' : incidentCount}</span>
             )}
           </NavLink>
+        ))}
+
+        {NAV_SPRINT3.map(group => (
+          <div key={group.label}>
+            <div className="sidebar-section-label" style={{ marginTop: 16 }}>{group.label}</div>
+            {group.items.map(({ to, label, Icon }) => (
+              <NavLink key={to} to={to} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
+                <Icon size={16} className="nav-item-icon" />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </div>
         ))}
 
         <div className="sidebar-section-label" style={{ marginTop: 16 }}>Sistema</div>

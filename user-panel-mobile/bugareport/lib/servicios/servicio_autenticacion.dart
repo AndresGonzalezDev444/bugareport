@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bugareport/modelos/usuario.dart';
+import 'package:bugareport/servicios/servicio_logger.dart';
 
 /// Servicio central de autenticación para BugaReport.
 ///
@@ -163,11 +164,14 @@ class ServicioAutenticacion {
             email: supaUser.email ?? email,
             creadoEn: DateTime.now(),
           );
-    } on ExcepcionAutenticacion {
+    } on ExcepcionAutenticacion catch (e) {
+      _registrarLoginFallido(e);
       rethrow;
     } on AuthException catch (e) {
+      _registrarLoginFallido(e);
       throw _mapearErrorAuth(e);
     } catch (e) {
+      _registrarLoginFallido(e);
       final mensaje = e.toString().toLowerCase();
       if (mensaje.contains('network') || mensaje.contains('connection')) {
         throw const ExcepcionAutenticacion(
@@ -177,6 +181,17 @@ class ServicioAutenticacion {
       }
       throw ExcepcionAutenticacion(ErrorAutenticacion.desconocido, '$e');
     }
+  }
+
+  /// Registra el intento fallido en system_logs (HU5/HU11) sin guardar el
+  /// correo ni la contraseña: solo el tipo de excepción.
+  void _registrarLoginFallido(Object e) {
+    ServicioLogger.error(
+      'login_failed',
+      excepcion: e,
+      componente: 'Autenticacion',
+      operacion: 'auth',
+    );
   }
 
   // ═══════════════════════════════════════════════════════
